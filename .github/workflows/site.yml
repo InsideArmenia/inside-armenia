@@ -1,0 +1,33 @@
+# Used only if the site is hosted on GitHub Pages with this folder as the repository root.
+# Every hour: look for a new film on YouTube, rebuild and publish the site.
+name: site
+on:
+  push: { branches: [main] }
+  schedule: [{ cron: '23 * * * *' }]
+  workflow_dispatch:
+permissions: { contents: write, pages: write, id-token: write }
+concurrency: { group: site }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: node build.mjs
+        env:
+          SITE_ORIGIN: ${{ steps.pages.outputs.origin }}
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+      - name: Remember new films
+        run: |
+          git config user.name "site-bot"
+          git config user.email "site-bot@users.noreply.github.com"
+          git add src/data/films-auto.json assets/img/films
+          git diff --cached --quiet || (git commit -m "New film from YouTube" && git push)
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - id: deploy
+        uses: actions/deploy-pages@v5
